@@ -1,10 +1,22 @@
-# Run the unit tests on every push to main and every pull request.
+# Run the unit tests on pushes to main and pull requests that change more than
+# documentation. Every change also bumps the version, so the two files that hold
+# only the version do not count as code here.
 name: CI
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "VERSION"
+      - "udm/__init__.py"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "VERSION"
+      - "udm/__init__.py"
 
 jobs:
   test:

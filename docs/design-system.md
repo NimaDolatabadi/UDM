@@ -219,7 +219,7 @@ height rhythm so the interface reads as one system.
 
 ### Tables, Trees, and Lists
 
-- Container background `bg.sunken`, border `border.subtle`.
+- Container background `bg.sunken`, border and table grid lines `border.subtle`.
 - Header sections: background `bg.raised`, text `text.muted`, bottom border
   `border.subtle`, padding `sm`. Headers are visually distinct from body rows.
 - Row selection: background `accent` at reduced emphasis (or a dedicated
@@ -302,6 +302,59 @@ vocabulary for the toolbar and tabs, replacing Qt's native standard icons.
   (an accent download-queue glyph and a success-green sync glyph) all use this
   set. The checked checkbox mark is the same line `check` glyph, rendered to a
   cached image because QSS checkbox indicators take a file, not an inline shape.
+
+### Logo and Tray Icon
+
+The logo is a solid umbrella whose shaft is a download arrow, in one flat color
+(`#2f81f7`, the `accent` token) without gradients. `assets/logo.svg` is the
+source; run `python packaging/render_icons.py` after changing it, and keep
+`packaging/macos/UDM.icon` and `udm/ui/tray_artwork.py` in step.
+`assets/logo-keyhole.svg` is an alternate that nothing uses.
+
+The system chooses the colors wherever it can:
+
+- macOS app icon: `UDM.icon` defines light, dark, and tinted colors, and macOS
+  derives the clear styles. The bundled app must not set an application icon
+  at run time, which would freeze the Dock icon in one style. The logo in
+  the title bar is a native accessory (`mac_titlebar.py`).
+- macOS menu bar: a template image, colored by macOS.
+- Linux: symbolic theme icons that the desktop recolors. Where they are not
+  installed or recolored, the tray shows the blue logo, which reads on light
+  and dark panels.
+- Windows: the blue logo.
+
+The canopy stays still and the part below it shows the activity:
+
+| Activity | Shown when | Artwork |
+| -------- | ---------- | ------- |
+| Idle | Nothing is running or paused | The logo |
+| Downloading | A download or torrent is running | The arrow drops from the canopy |
+| Uploading | Torrents send more than they receive and no download runs | An arrow climbs toward the canopy |
+| Paused | Only paused transfers remain | Two pause bars |
+
+Options > General can hide the icon or stop its animation; a still icon shows
+the last frame, and the tooltip names the activity.
+
+### Tray Menu
+
+`udm/ui/tray_actions.py` defines one menu for every platform. The system draws
+it: a native menu on macOS, the desktop's own on Linux. Never style it, and keep
+the items, order and labels the same everywhere. Where icons sit is the
+desktop's choice; GNOME puts them on the right.
+
+1. A disabled summary with the activity, count and combined rate, then up to
+   three running transfers and one Pause All or Resume All item, shown only when
+   it applies.
+2. Open or Hide UDM, and Add URL, which suggests a copied link.
+3. Open Downloads Folder, and Recent Downloads with the last five finished files
+   that still exist. Choosing one shows it in the file manager and never runs it.
+4. Options and Quit UDM.
+
+Every item has an icon from `udm/ui/menu_icons.py`: an SF Symbol on macOS and
+the matching symbolic theme icon on Linux, both drawn in the menu's text color.
+Each transfer has a ring that fills with its percentage. While the size is
+unknown, the text shows only the name and a quarter arc turns one step a second.
+Keep the menu short: add an item only if it is useful without opening UDM.
 
 ## Contribution Rules
 

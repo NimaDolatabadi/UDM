@@ -41,7 +41,11 @@ udm/
   paths.py                data, log, socket, resource paths; launch commands
   scheduling.py           schedule windows and limits
   self_check.py           headless import and resource check for packaged builds
-  startup.py              login-item registration
+  recent_downloads.py     last finished downloads, saved as JSON
+  startup.py              opening at login, dispatched per platform
+  startup_macos.py        login item (SMAppService) and source-run LaunchAgent
+  startup_linux.py        XDG autostart entry
+  startup_state.py        startup states a system can report
   bridge/
     protocol.py           native-messaging framing and socket JSON lines
     native_host.py        browser-launched relay to the app
@@ -67,8 +71,22 @@ udm/
     ytdlp_options.py      yt-dlp option construction
   ui/
     main_window.py        concrete window composed from mixins
-    window_shell.py       chrome, tray, lifecycle
-    tray_menu.py          tray menu wiring (no native menu on macOS)
+    window_shell.py       chrome and lifecycle
+    window_tray.py        tray icon, hiding to and restoring from it
+    tray_activity.py      which activity the tray shows, and its animation
+    tray_artwork.py       tray icon frames as SVG
+    mac_titlebar.py       logo beside the macOS window buttons
+    app_icons.py          window and tray icons per platform
+    startup_notice.py     message when a startup change is blocked
+    tray_actions.py       persistent menu actions and transfer navigation
+    tray_transfers.py     queue summary and transfer shortcut labels
+    tray_recent.py        Recent Downloads submenu
+    notifier.py           notifications, their clicks, and the tray fallback
+    mac_notifications.py  UserNotifications backend for the bundled app
+    linux_notifications.py  freedesktop D-Bus backend
+    tray_menu.py          tray menu wiring per platform
+    mac_menu.py           native macOS copy of the tray menu
+    menu_icons.py         menu symbols and progress rings
     window_presence.py    in-front check and restore for tray show/hide
     window_actions.py     toolbar, translation, dialogs
     window_theme.py       theme application
@@ -116,11 +134,22 @@ PyInstaller bundle. None of these modules depend on Qt.
 
 ### Platform Service
 
-`udm.startup` owns operating-system startup registration. Platform-specific code
-does not leak into the main window. At construction, the main window requests an
-idempotent reconciliation: matching plist or registry entries are untouched,
-missing or stale enabled entries are written, and existing disabled entries are
-removed. Option changes use the same reconciliation service.
+`udm.startup` owns opening UDM at login and dispatches to one module per
+platform. On macOS and Linux the user can also change startup outside UDM, so
+the system's record is authoritative: Options shows what the system reports,
+and a launch never re-adds an entry the user removed.
+
+- macOS, installed app: `SMAppService.mainAppService` (`startup_macos.py`)
+  lists UDM with its own name and icon in System Settings > General > Login
+  Items. If macOS reports that the item needs approval, UDM offers to open that
+  pane. A LaunchAgent written by UDM before 0.13.0 is replaced at first launch,
+  and kept if registration fails.
+- macOS, running from source: a LaunchAgent, because there is no app bundle to
+  register. macOS shows it under the Python interpreter's name.
+- Linux: `$XDG_CONFIG_HOME/autostart/udm.desktop` (`startup_linux.py`),
+  honoring `Hidden` and `X-GNOME-Autostart-enabled`. A launch only updates the
+  command of an enabled entry.
+- Windows: the current user's `Run` registry key.
 
 ### Network and Scheduling Services
 
@@ -184,11 +213,30 @@ Torrents do not use the proxy.
 The concrete main window composes focused mixins:
 
 - shell: application chrome, toolbar, tabs, translations, tray, and lifecycle;
-  on macOS the tray menu is not attached to the native status item, because
-  Qt's Cocoa plugin crashes on macOS 27 when that menu opens (issue #6); it is
-  popped up at the cursor from the tray `activated` signal instead. Tray
+  on macOS the tray menu is not attached to the status item, because Qt's Cocoa
+  plugin crashes on macOS 27 when that menu opens (issue #6). A click opens a
+  native copy built by `mac_menu.py` instead, placed on the display that was
+  clicked: Qt reports the icon of only one display. Tray
   show/hide hides the window only when it is visible, not minimized, and
   active; otherwise it restores the window, clearing the minimized state first;
+- tray: the window is hidden only while a visible tray icon can restore it.
+  With the icon turned off, or on a desktop without a tray, closing the window
+  quits, "Open as minimized" minimizes, and turning the icon off brings a
+  hidden window back. Opening UDM again also restores the running window;
+- the tray menu reuses plain actions so Qt can export them over D-Bus.
+  Opening the menu captures window state. The one-second icon refresh also
+  updates changed menu properties for hosts that miss the opening signal, and
+  restores a hidden window if the tray disappears. Transfer shortcuts resolve
+  IDs at activation. Finished downloads are kept in `recent_downloads.json` next
+  to the settings file. Pause All includes queued downloads and idle seeds.
+  Resume All releases paused rows through the scheduler, which reserves running
+  slots before readmitting existing workers or starting new ones. Only unfinished
+  paused torrents resume;
+- notifications: `Notifier` uses UserNotifications in the macOS app and the
+  freedesktop D-Bus service on Linux. Windows, macOS source runs and desktops
+  without that service fall back to a tray message, which needs the tray icon. A
+  click shows the file, or opens UDM if the file is gone. macOS permission is
+  requested when the first download starts;
 - add downloads: single links, clipboard links, dropped links, and browser
   captures go through `offer_download`, which opens the New Download prompt
   (folder, file name, Start Now, Download Later, Cancel) unless Options turns

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -12,6 +13,7 @@ from PyQt6.QtWidgets import QApplication, QTableWidgetItem
 
 from udm.config import ConfigManager
 from udm.ui.main_window import MainWindow
+from udm.ui.notifier import Notifier
 
 
 class FakeSignal:
@@ -55,10 +57,13 @@ class MainWindowTestCase(QtTestCase):
         root = Path(self.temp.name)
         self.manager = ConfigManager(root / "config.json", root / "downloads")
         self.manager.config["close_to_tray"] = False
+        self.manager.config["sound_on_complete"] = False
         self.window = MainWindow(
             config_manager=self.manager,
             sync_startup=False,
         )
+        # Tests must not post real notifications on the desktop they run on.
+        self.window.notifier = Notifier(self.window, Mock())
         # Tests admit downloads by calling reconcile_download_queue directly.
         # The periodic timer would otherwise start real workers at any later
         # event-loop turn, including after a start_worker patch has ended.

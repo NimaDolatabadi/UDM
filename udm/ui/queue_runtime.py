@@ -1,6 +1,6 @@
 """Runtime admission policy for scheduled download queues."""
 
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QTableWidgetItem
 
 from udm.constants import DEFAULT_CONFIG
@@ -23,26 +23,33 @@ class QueueRuntimeController:
     def reconcile_download_queue(self, now=None):
         """Pause, resume, and admit transfers under schedule queue limits."""
         counts = {}
-        for download_id, worker in list(self.active_workers.items()):
-            schedule_index, schedule = self._schedule_for(download_id)
-            allowed = (
-                download_id not in self.manually_paused
-                and self._schedule_allows(schedule_index, schedule, now)
-            )
-            row = self.find_download_row(download_id)
-            if allowed:
-                worker.resume()
-                status = self.downloads_tab.table.item(row, 2) if row is not None else None
-                if status is not None and status.text() == "Scheduled":
-                    self._set_status(download_id, "Downloading")
-                counts[schedule_index] = counts.get(schedule_index, 0) + 1
-            else:
+        # Preserve occupied slots before admitting previously paused workers.
+        states = {
+            state.key: state for state in self.download_states()
+            if not state.status.startswith(("Completed", "Failed"))
+        }
+        active = [states[key] for key in self.active_workers if key in states]
+        for state in sorted(active, key=lambda item: not item.running):
+            download_id = state.key
+            worker = self.active_workers[download_id]
+            if download_id in self.manually_paused:
                 worker.pause()
-                if row is not None and download_id not in self.manually_paused:
-                    self._set_status(download_id, "Scheduled")
+                continue
+            index, schedule = self._schedule_for(download_id)
+            if not self._schedule_allows(index, schedule, now):
+                worker.pause()
+                self._set_status(download_id, "Scheduled")
+            elif counts.get(index, 0) >= self._queue_limit(index, schedule):
+                worker.pause()
+                self._set_status(download_id, "Queued")
+            else:
+                if not state.running:
+                    worker.resume()
+                    self._set_status(download_id, "Downloading")
+                counts[index] = counts.get(index, 0) + 1
 
         for download_id, (url, save_path) in list(self.pending_downloads.items()):
-            if download_id in self.manually_paused:
+            if download_id not in states or download_id in self.manually_paused:
                 continue
             schedule_index, schedule = self._schedule_for(download_id)
             if not self._schedule_allows(schedule_index, schedule, now):

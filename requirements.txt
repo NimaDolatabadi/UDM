@@ -6,3 +6,5 @@ imageio-ffmpeg
 deno
 truststore
 libtorrent
+pyobjc-framework-ServiceManagement; sys_platform == "darwin"
+pyobjc-framework-UserNotifications; sys_platform == "darwin"

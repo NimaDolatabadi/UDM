@@ -174,6 +174,9 @@ QListWidget {{
     selection-color: {theme.text_primary};
     alternate-background-color: {theme.bg_base};
 }}
+QTableWidget {{
+    gridline-color: {theme.border_subtle};
+}}
 QHeaderView::section {{
     background-color: {theme.bg_raised};
     color: {theme.text_muted};

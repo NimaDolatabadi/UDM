@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
 
 from udm.constants import DEFAULT_CONFIG
 from udm.i18n import TRANSLATIONS
+from udm.paths import DARWIN, platform_key
 from udm.ui.options_browser_page import BrowserIntegrationPage
 from udm.ui.options_downloads_page import DownloadsPage
 from udm.ui.options_network_page import NetworkPage
@@ -108,16 +109,31 @@ class OptionsDialog(QDialog):
             "Open as minimized",
             config.get("start_minimized", False),
         )
+        self.show_tray_icon = self._check(
+            "Show the UDM icon in the "
+            + ("menu bar" if platform_key() == DARWIN else "system tray"),
+            config.get("show_tray_icon", True),
+        )
+        self.animate_tray_icon = self._check(
+            "Animate the icon during transfers",
+            config.get("animate_tray_icon", True),
+        )
         self.close_to_tray = self._check(
-            "Send app to tray when closing the app",
+            "Keep UDM running there when closing the window",
             config.get("close_to_tray", True),
         )
         for checkbox in (
             self.start_with_os,
             self.start_minimized,
+            self.show_tray_icon,
+            self.animate_tray_icon,
             self.close_to_tray,
         ):
             outer.addWidget(checkbox)
+        # Without an icon there is nothing to bring a closed window back.
+        for dependent in (self.animate_tray_icon, self.close_to_tray):
+            self.show_tray_icon.toggled.connect(dependent.setEnabled)
+            dependent.setEnabled(self.show_tray_icon.isChecked())
         outer.addStretch(1)
         return page
 
@@ -188,6 +204,8 @@ class OptionsDialog(QDialog):
                 "theme": self.theme.currentText(),
                 "start_with_os": self.start_with_os.isChecked(),
                 "start_minimized": self.start_minimized.isChecked(),
+                "show_tray_icon": self.show_tray_icon.isChecked(),
+                "animate_tray_icon": self.animate_tray_icon.isChecked(),
                 "close_to_tray": self.close_to_tray.isChecked(),
                 "categories": categories,
             }

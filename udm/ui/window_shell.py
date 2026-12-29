@@ -1,23 +1,17 @@
-"""Window construction, tray behavior, and application lifecycle."""
+"""Window construction and application lifecycle."""
 
-from PyQt6.QtCore import QTimer, Qt
-from PyQt6.QtGui import QAction, QIcon
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
-    QMenu,
     QSplitter,
-    QSystemTrayIcon,
     QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
 )
 
-from udm import paths
 from udm.torrent.engine import is_magnet
 from udm.ui.dev_reload import install_style_hot_reload
 from udm.ui.tabs import BulkTab, DownloadsTab, GrabberTab, TorrentsTab
-from udm.ui.tray_menu import attach_tray_menu, popup_tray_menu
-from udm.ui.window_presence import bring_to_front, is_in_front
 
 
 class WindowShell:
@@ -30,7 +24,7 @@ class WindowShell:
         # to the active text color; the stylesheet is applied here as well.
         self.apply_theme()
         self.watch_system_color_scheme()
-        self._setup_icon_and_tray()
+        self.setup_icons()
         self._setup_central_widgets()
         self.create_toolbar()
         self._connect_tab_controls()
@@ -39,31 +33,6 @@ class WindowShell:
         # Development convenience: live-reload styling when UDM_DEV is set. The
         # watcher is retained so it is not garbage collected.
         self._style_hot_reload = install_style_hot_reload(self)
-
-    def _setup_icon_and_tray(self):
-        logo_path = paths.resource_path("logo.png")
-        if not logo_path.exists():
-            return
-        icon = QIcon(str(logo_path))
-        self.setWindowIcon(icon)
-        QApplication.setWindowIcon(icon)
-        if not QSystemTrayIcon.isSystemTrayAvailable():
-            return
-        self.tray_icon = QSystemTrayIcon(icon, self)
-        # Retained on the window because the macOS path never hands the menu
-        # to the tray icon.
-        tray_menu = self.tray_menu = QMenu()
-        self.tray_show_action = QAction("Show UDM", self)
-        self.tray_show_action.triggered.connect(self._on_tray_show_triggered)
-        tray_menu.addAction(self.tray_show_action)
-        tray_menu.aboutToShow.connect(self._capture_tray_window_state)
-        quit_action = QAction("Quit", self)
-        quit_action.triggered.connect(self.quit_app)
-        tray_menu.addAction(quit_action)
-        attach_tray_menu(self.tray_icon, tray_menu)
-        self.tray_icon.activated.connect(self.on_tray_icon_activated)
-        if self.config_manager.config.get("close_to_tray", True):
-            self.tray_icon.show()
 
     def _setup_central_widgets(self):
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -125,49 +94,10 @@ class WindowShell:
             self.bulk_transfer_to_queue
         )
 
-    def toggle_window_visibility(self):
-        """Hide the window when it is in front; otherwise bring it forward."""
-        self._apply_window_toggle(is_in_front(self))
-
-    def _capture_tray_window_state(self):
-        # Captured as the menu opens: choosing a menu item can activate the
-        # app, which would make a background window look frontmost.
-        self._tray_window_in_front = is_in_front(self)
-        self.tray_show_action.setText(
-            "Hide UDM" if self._tray_window_in_front else "Show UDM"
-        )
-
-    def _on_tray_show_triggered(self):
-        self._apply_window_toggle(getattr(self, "_tray_window_in_front", False))
-
-    def _apply_window_toggle(self, in_front):
-        if in_front:
-            self.hide()
-        else:
-            bring_to_front(self)
-
-    def on_tray_icon_activated(self, reason):
-        """Show the detached menu on macOS; elsewhere toggle on a primary click."""
-        if popup_tray_menu(self.tray_menu, reason):
-            return
-        if reason == QSystemTrayIcon.ActivationReason.Trigger:
-            self.toggle_window_visibility()
-
-    def _notify_download_complete(self, row):
-        if self.tray_icon:
-            filename = self.downloads_tab.table.item(row, 0).text()
-            self.tray_icon.showMessage(
-                "UDM Download Complete",
-                f"Successfully finished: {filename}",
-                QSystemTrayIcon.MessageIcon.Information,
-                3000,
-            )
-
     def closeEvent(self, event):
         """Hide to tray when configured, otherwise stop workers and close."""
-        close_to_tray = self.config_manager.config.get("close_to_tray", True)
-        if close_to_tray and self.tray_icon and self.tray_icon.isVisible():
-            self.hide()
+        if self.closes_to_tray():
+            self.hide_to_tray()
             event.ignore()
             return
         self.shutdown_workers()
@@ -224,9 +154,3 @@ class WindowShell:
             elif text.startswith(("http://", "https://")):
                 self.offer_download(text)
         event.acceptProposedAction()
-
-    def apply_start_minimized(self):
-        """Schedule the initial hide after Qt finishes showing the window."""
-        if self.config_manager.config.get("start_minimized", False):
-            # Delaying the hide lets Qt finish native window initialization.
-            QTimer.singleShot(100, self.hide)

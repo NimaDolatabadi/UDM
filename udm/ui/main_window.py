@@ -13,6 +13,7 @@ from udm.ui.window_grabber import GrabberController
 from udm.ui.window_shell import WindowShell
 from udm.ui.window_theme import ThemeController
 from udm.ui.window_torrents import TorrentController
+from udm.ui.window_tray import TrayController
 
 
 class MainWindow(
@@ -24,6 +25,7 @@ class MainWindow(
     DownloadController,
     TorrentController,
     ThemeController,
+    TrayController,
     WindowShell,
     QMainWindow,
 ):
@@ -42,6 +44,8 @@ class MainWindow(
         self.bridge_server = None
         self.torrent_engine = None
         self.torrent_timer = None
+        # Latest progress of every torrent, for the tray icon.
+        self.torrent_snapshots = []
         # Torrents that reported completion, and those seen unfinished, so
         # only completions during this session are announced.
         self.torrent_finished = set()

@@ -64,6 +64,9 @@ class ConfigManager:
                 merged[key] = value
             else:
                 merged[key] = value
+        # Before 0.13.0 the tray icon was shown exactly when closing to it was on.
+        if "show_tray_icon" not in saved:
+            merged["show_tray_icon"] = bool(merged["close_to_tray"])
         return merged
 
     def save_config(self, config_data):

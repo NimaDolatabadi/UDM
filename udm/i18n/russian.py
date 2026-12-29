@@ -1,7 +1,7 @@
 """Russian interface strings."""
 
 RUSSIAN = {
-    "title": "UDM (Umbrella Download Manager) - Расширенный менеджер загрузок",
+    "title": "UDM - Umbrella Download Manager",
     "tab_dl": "Загрузки",
     "tab_grabber": "Парсер сайтов",
     "tab_bulk": "Пакетная рекурсивная",

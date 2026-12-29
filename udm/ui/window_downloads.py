@@ -36,6 +36,8 @@ class DownloadController(
             lambda value=download_id: self._worker_finished(value)
         )
         self.active_workers[download_id] = worker
+        if self.notifies_finished_downloads():
+            self.notifier.prepare()
         self.pending_downloads.pop(download_id, None)
         worker.start()
 
@@ -102,7 +104,7 @@ class DownloadController(
         current_status = table.item(row, 2)
         if (
             download_id not in self.manually_paused
-            and (not current_status or current_status.text() != "Scheduled")
+            and (not current_status or current_status.text() not in ("Scheduled", "Queued"))
         ):
             table.setItem(row, 2, QTableWidgetItem(status))
         table.setItem(row, 3, QTableWidgetItem(time_left))
@@ -138,11 +140,9 @@ class DownloadController(
             size = self.downloads_tab.table.item(row, 1)
             if success and size is not None:
                 size.setData(PROGRESS_ROLE, 100)
-            if success and self.config_manager.config.get(
-                "sound_on_complete",
-                False,
-            ):
-                self._notify_download_complete(row)
+            name = self.downloads_tab.table.item(row, 0)
+            if success and name is not None and name.data(PATH_ROLE):
+                self.note_finished_download(name.text(), name.data(PATH_ROLE))
         worker = self.active_workers.pop(download_id, None)
         if worker is not None:
             # A completion signal is delivered just before QThread finishes;

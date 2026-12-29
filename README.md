@@ -1,245 +1,177 @@
-# UDM (Umbrella Download Manager)
+<p align="center">
+  <img src="assets/logo.svg" width="128" alt="UDM logo: a solid blue umbrella whose handle is a download arrow">
+</p>
 
-A lightweight, multi-threaded open-source download manager built using Python
-and PyQt6. UDM supports bulk recursive web crawling, segmented file transfers,
-categorization, scheduling, and system tray integration.
+<h1 align="center">UDM - Umbrella Download Manager</h1>
 
----
+<p align="center">
+  One free, open-source app for files, streaming video, and torrents<br>
+  on macOS, Windows, and Linux.
+</p>
+
+<p align="center">
+  <a href="https://github.com/NimaDolatabadi/UDM/releases/latest"><img src="https://img.shields.io/github/v/release/NimaDolatabadi/UDM?label=release&color=2f81f7" alt="Latest release"></a>
+  <a href="https://github.com/NimaDolatabadi/UDM/actions/workflows/ci.yml"><img src="https://github.com/NimaDolatabadi/UDM/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> |
+  <a href="#features">Features</a> |
+  <a href="#browser-extension">Browser extension</a> |
+  <a href="#run-from-source">Run from source</a> |
+  <a href="#documentation">Documentation</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/udm-dark.png">
+  <img src="docs/images/udm-light.png" alt="The UDM window with three downloads in progress and one queued">
+</picture>
+
+## Install
+
+Download the package for your system from the
+[latest release](https://github.com/NimaDolatabadi/UDM/releases/latest):
+
+| System | Package | How to install |
+| ------ | ------- | -------------- |
+| macOS 15 or later, Apple silicon | `UDM-<version>-macos-arm64.dmg` | Open it and drag UDM to Applications |
+| macOS 15 or later, Intel | `UDM-<version>-macos-x86_64.dmg` | Open it and drag UDM to Applications |
+| Windows 10 or later | `UDM-<version>-windows-x64-setup.exe` | Run it, or use the portable `.zip` |
+| Debian and Ubuntu | `udm_<version>_amd64.deb` | `sudo apt install ./udm_<version>_amd64.deb` |
+| Fedora and RHEL | `udm-<version>-1.x86_64.rpm` | `sudo dnf install ./udm-<version>-1.x86_64.rpm` |
+| Arch Linux | `udm-<version>-1-x86_64.pkg.tar.xz` | `sudo pacman -U ./udm-<version>-1-x86_64.pkg.tar.xz` |
+
+The macOS app is not notarized by Apple. If macOS blocks the first launch, open
+System Settings > Privacy & Security and choose Open Anyway.
 
 ## Features
 
-- **Multi-Threaded and Chunked Downloads**: Splits files across multiple
-  concurrent HTTP range requests.
-- **Pure Python Architecture**: Uses `requests` and `BeautifulSoup4` without an
-  external download daemon.
-- **Bulk Recursive Spider**: Traverses same-domain pages to discover selected
-  file types.
-- **Site Grabber**: Finds media, documents, and downloadable links with filtering.
-- **Smart File Categorization**: Routes downloads by configurable extension maps.
-- **System Tray and Background Operation**: Supports hiding and closing to tray.
-- **Clipboard Monitor**: Detects supported downloadable links.
-- **Download Scheduler**: Enforces date ranges, time windows, recurrence, and
-  per-queue concurrency limits.
-- **Controlled Concurrency**: Exposes a global maximum of four simultaneous
-  main-queue downloads in Options → Downloads; explicit schedules retain their
-  own limits. The default Scheduler row directs configuration to the effective
-  global setting instead of presenting an inert limit editor.
-- **HTTP and SOCKS5 Proxies**: Options → Network routes file and video
-  downloads through an HTTP or SOCKS5 proxy, with optional credentials.
-- **Custom DNS**: Resolves HTTP and HTTPS destinations through configured DNS
-  servers while retaining hostname and certificate validation.
-- **Browser Extension (UDM Capture)**: Chrome, Edge, Brave, Vivaldi, Opera,
-  Arc, Chromium, Firefox, and Safari. Captures browser downloads with their cookies,
-  detects HLS, DASH, and media files on any page, and adds an IDM-style
-  Download button at the top-right of playing videos. Install it from
-  Options > Browser.
-- **Streaming Video Downloads**: Pages and stream manifests (including
-  YouTube, through a bundled Deno runtime) are resolved by yt-dlp and merged
-  with a bundled FFmpeg. Pick the quality from a list in the browser, then
-  choose the save folder and Start Now or Download Later in UDM. DRM protected
-  services are not supported.
-- **New Download Prompt and Progress Bars**: Each link or video you send to
-  UDM opens a prompt with the file name, save folder, Start Now, Download
-  Later, and Cancel. Every row in the download list shows a progress bar.
-- **Native Torrents**: Magnet links and `.torrent` files download through
-  libtorrent in the Torrents tab, with pause, resume, and progress that
-  survives restarts. The app opens magnet links clicked in a browser.
-- **Installers for macOS, Windows, and Linux**: GitHub releases ship a macOS
-  DMG, a Windows installer and portable zip, and Linux `.deb`, `.rpm`, and
-  Arch Linux packages.
-- **Multi-Language Support**: Includes English, Persian, Russian, French, and
-  Italian.
+### Downloads
 
----
+- **Fast transfers:** splits each file across several connections, 8 by default,
+  and falls back to one when the server does not support it.
+- **Tidy folders:** sorts files into folders by type, using rules you can edit.
+- **You choose first:** each new link asks for its name and folder, then Start
+  Now or Download Later. You can turn the prompt off.
+- **Queues and schedules:** limits how many downloads run at once, and runs
+  queues only on the dates, times, and days you pick.
+- **Links from anywhere:** paste, drag and drop, or let UDM offer the links you
+  copy.
 
-## Project Structure
+### Streaming video
 
-```text
-UDM/
-|-- MACDM.py             # Entry point (GUI or --native-messaging-host)
-|-- udm/                 # Modular application package
-|   |-- app.py           # QApplication lifecycle and single instance
-|   |-- config.py        # Settings and category routing
-|   |-- paths.py         # Data, log, socket, and resource locations
-|   |-- startup.py       # OS startup integration
-|   |-- bridge/          # Browser extension bridge and installer
-|   |-- torrent/         # libtorrent session and torrent status
-|   |-- workers/         # Download, stream (yt-dlp), and spider threads
-|   `-- ui/              # Dialogs, tabs, window controllers, and theme package
-|-- extension/           # UDM Capture browser extension source
-|-- packaging/           # PyInstaller spec and per-platform package scripts
-|-- .github/workflows/   # CI tests and the release build
-|-- tests/               # Automated unit and offscreen UI tests
-|-- docs/                # Architecture, design system, browser, packaging
-|-- udm_config.json      # Local settings, created on first run (untracked)
-`-- logo.png             # Window and tray icon
-```
+- Downloads video from YouTube and the many other sites
+  [yt-dlp](https://github.com/yt-dlp/yt-dlp) supports, plus HLS and DASH streams.
+- Lets you pick the quality, or audio only. FFmpeg is included.
+- Does not support DRM-protected services.
 
----
+### Torrents
 
-## Installation & Setup
+- Opens magnet links and `.torrent` files without a separate torrent app.
+- Pauses, resumes, and keeps its progress when you restart UDM.
+- Stops seeding when a torrent finishes.
 
-### Option A: Download a Release
+### Finding files on websites
 
-Download the package for your system from the
-[Releases page](https://github.com/NimaDolatabadi/UDM/releases):
+- **Site Grabber** lists the media, documents, and other files on a page, with
+  filters.
+- **Bulk Recursive** follows a site's own pages and collects the file types you
+  choose.
 
-* **macOS 15 or later**: `UDM-<version>-macos-arm64.dmg` (Apple silicon) or
-  `-macos-x86_64.dmg` (Intel). Open it and drag UDM into Applications. The
-  build is not notarized, so Control-click UDM and choose Open on first launch.
-* **Windows 10 or later**: `UDM-<version>-windows-x64-setup.exe`, or the
-  portable `.zip`.
-* **Debian and Ubuntu**: `sudo apt install ./udm_<version>_amd64.deb`
-* **Fedora and RHEL**: `sudo dnf install ./udm-<version>-1.x86_64.rpm`
-* **Arch Linux**: `sudo pacman -U ./udm-<version>-1-x86_64.pkg.tar.xz`
+### At home on your desktop
 
-The browser extension installer is currently macOS-only. See
-`docs/packaging.md` to build the packages yourself.
+- **Tray or menu bar icon** that follows your system colors and shows when UDM is
+  downloading, uploading, or paused.
+- **Tray menu** with live progress, Pause All or Resume All, and your last five
+  downloads.
+- **Notifications** when a download finishes. On macOS and Linux, click one to
+  show the file.
+- **Opens at login** if you want it to, through your system's own startup
+  settings.
+- **Light and dark themes** that can follow your system.
+- **Five languages:** English, French, Italian, Persian, and Russian.
 
-### Option B: From Source
+### Network
 
-### Prerequisites
+- HTTP and SOCKS5 proxies, with a username and password if needed. Torrents do
+  not use the proxy yet.
+- Custom DNS servers for file downloads.
 
-* Python 3.10 or higher installed on your system.
+## Browser extension
 
-### 1. Clone the Repository
+UDM Capture sends downloads from your browser to UDM, along with the cookies they
+need. It also adds a Download button to videos, with a list of qualities.
+
+It works with Chrome, Edge, Brave, Vivaldi, Opera, Arc, Chromium, Firefox, and
+Safari (macOS). It is not in the browser stores yet, so you load it by hand:
+
+1. Start UDM and open Options > Browser.
+2. Choose your browser, then Developers > Install from Source. In Safari, choose
+   Install for Safari.
+3. Finish in the browser:
+   - **Chrome, Edge, and other Chromium browsers:** on the extensions page, turn
+     on Developer mode, click Load unpacked, and choose the folder UDM shows.
+   - **Firefox:** open `about:debugging#/runtime/this-firefox`, click Load
+     Temporary Add-on, and choose `manifest.json` in that folder. Firefox removes
+     it when it quits.
+   - **Safari:** turn on Settings > Advanced > Show features for web developers,
+     then Developer > Allow unsigned extensions, and enable UDM Capture under
+     Extensions. Safari turns unsigned extensions off when it quits.
+
+The Status row in Options > Browser shows when the extension is connected. After
+updating UDM, install the extension again and reload it in the browser.
+
+The connection has been used mostly on macOS so far. Please
+[report problems](https://github.com/NimaDolatabadi/UDM/issues) on Windows or
+Linux. See [Browser Integration](docs/browser-integration.md) for the details and
+limits.
+
+## Run from source
+
+You need Git and Python 3.12, the version UDM is tested with.
 
 ```bash
 git clone https://github.com/NimaDolatabadi/UDM.git
 cd UDM
-
-```
-
-### 2. Install Dependencies
-
-Install PyQt6, Requests, BeautifulSoup, yt-dlp (with `yt-dlp-ejs`),
-imageio-ffmpeg (FFmpeg), deno (the JavaScript runtime YouTube needs),
-truststore (macOS certificate verification), and libtorrent (torrents) via pip:
-
-```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-
-```
-
-### 3. Run the Application
-
-Launch the app. Settings and logs are stored in
-`~/Library/Application Support/UDM/` on macOS:
-
-```bash
 python MACDM.py
-
 ```
 
-### 4. Install the Browser Extension
+On Windows, create the environment with `py -3.12 -m venv .venv` and activate it
+with `.venv\Scripts\activate`.
 
-UDM connects itself to every installed browser each time it starts, on macOS,
-Windows, and Linux. Open Options > Browser and choose your browser: the Status
-row shows whether UDM Capture has connected, and Get UDM Capture... opens the
-release page with the extension files (`udm-capture-chromium-<version>.zip`
-and `udm-capture-firefox-<version>.xpi`). The extension is not in the browser
-stores yet, so for now load it as a developer extension. Developers > Install
-from Source... builds it from your copy of UDM; UDM explains what it will
-write and which apps it will open, and installs only after you click Install.
-Then follow the steps shown:
-
-- **Chrome, Edge, Brave, Vivaldi, Opera, Arc, Chromium**: on the extensions
-  page enable Developer mode, click Load unpacked, and choose the folder UDM
-  revealed in the file manager.
-- **Firefox**: open `about:debugging#/runtime/this-firefox`, click Load
-  Temporary Add-on, and choose `manifest.json` in that folder. Firefox removes
-  temporary add-ons when it quits.
-- **Safari** (Install for Safari...): UDM writes `UDM Capture.app` and opens Safari's settings. Turn
-  on Settings > Advanced > Show features for web developers, then Developer >
-  Allow unsigned extensions (Safari turns this off when it quits), and enable
-  UDM Capture in the Extensions tab. On Safari, clicked file links are sent to
-  UDM instead of all browser downloads.
-
-After updating UDM, install again and click Reload on the extension card.
-Details and the message protocol are in `docs/browser-integration.md`.
-
-### 5. Using the Extension
-
-- Browser downloads are handed to UDM automatically and sorted into the
-  category folders in `~/Downloads` (for example, `.dmg` files go to
-  `Programs/Mac`).
-- Hover or play a video to show the Download button at its top-right. Choose
-  **This video** or a detected stream, then pick a quality (Best, 1080p, 720p,
-  and so on, or Audio only) from the list with approximate sizes.
-- Each captured item opens UDM's **New Download** prompt: pick the folder and
-  press **Start Now** or **Download Later**, or **Cancel**. Turn the prompt
-  off with Options > Downloads > Ask where to save each new download; captured
-  items then join the list paused unless Start captured downloads immediately
-  is on.
-- The toolbar popup shows the connection status, toggles, and every media
-  stream detected on the current tab.
-
-### 6. Downloading Torrents
-
-Paste a magnet link in the Torrents tab and press Add Magnet, click Load
-.torrent, or drop either on the window. Files are saved to
-`~/Downloads/Torrents/`, and the toolbar Pause, Resume, and Delete actions work
-on the selected torrents. With the DMG install, magnet links clicked in a
-browser open in UDM. See `docs/torrents.md`.
-
----
-
-## Theming
-
-UDM ships a token-based design system with two themes, Refined Dark and Light,
-plus a **System** option (the default) that follows the operating system's light
-or dark appearance and switches live when the OS toggles. Choose a theme in
-Options > General. The design system is documented in `docs/design-system.md`.
-
-### Development style hot reload
-
-When iterating on the interface, set the `UDM_DEV` environment variable to reload
-styling live: editing any file under `udm/ui/theme/` re-applies the stylesheet and
-icon colors to the running app without a restart. Structural layout changes still
-require a restart.
+Run the tests with:
 
 ```bash
-UDM_DEV=1 conda run -n mine python MACDM.py
+QT_QPA_PLATFORM=offscreen python -m unittest discover -v
 ```
 
----
+Set `UDM_DEV=1` when you start UDM to reload the theme whenever you edit a file in
+`udm/ui/theme/`.
 
-## Project Status & Roadmap
+## Documentation
 
-### Current Capabilities
+| Guide | What it covers |
+| ----- | -------------- |
+| [Browser Integration](docs/browser-integration.md) | The extension, its limits, and how it talks to UDM |
+| [Torrents](docs/torrents.md) | Adding and controlling torrents, and saved progress |
+| [Packaging and Releases](docs/packaging.md) | Building the installers and publishing a release |
+| [Architecture](docs/architecture.md) | How the code is organized |
+| [Design System](docs/design-system.md) | Themes, icons, and interface rules |
+| [Project Log](PROJECT_LOG.md) | What changed in each version |
 
-- Multi-threaded downloads with a single-stream fallback.
-- Recursive domain crawling with progress and cancellation.
-- Filterable site media extraction.
-- Configurable file routing.
-- System tray controls and completion notifications.
-- Runtime-enforced scheduling and configurable custom DNS resolution.
-- Idempotent launch-time startup registration that repairs missing or stale
-  platform entries without rewriting matching entries.
-- Persistent proxy, segment, startup, category, schedule, and language settings.
-- Token-based design system with Refined Dark, Light, and OS-following System
-  themes, live theme switching, and matching line icons.
-- Browser extension for Chromium browsers, Firefox, and Safari with download capture,
-  stream detection, an on-video Download button, and quality selection.
-- yt-dlp stream downloads (including YouTube) merged to MP4 with FFmpeg.
-- Single-instance app that the browser can launch on demand.
-- Release packages for macOS, Windows, and Linux built by GitHub Actions.
-- Native magnet and `.torrent` downloads with resume across restarts.
+## Planned
 
-### Future Development
+- Browser extensions in the official stores, including a signed Safari version.
+- Speed limits, overall and per download.
+- Queue ordering.
+- Seeding, port, and per-file options for torrents, and proxy support.
 
-- Torrent seeding, port, and per-file options.
-- Store-published extensions, including a signed Safari version.
-- Global and per-download speed limits.
-- Queue ordering and sequential processing.
-- Proxy support for torrents.
+## Contributing
 
-## Tests
+Bug reports and pull requests are welcome. Read [AGENTS.md](AGENTS.md) first for
+the project's rules on code, documentation, and versioning.
 
-Run the complete test suite with Qt's offscreen platform:
-
-```bash
-QT_QPA_PLATFORM=offscreen conda run -n mine python -m unittest discover -v
-```
-
-Tests use a temporary data directory and never touch real settings.
+Download only content you have the right to use.

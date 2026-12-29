@@ -10,7 +10,8 @@ from PyQt6.QtWidgets import (
 
 from udm.constants import DEFAULT_CONFIG
 from udm.i18n import TRANSLATIONS
-from udm.startup import set_system_startup
+from udm.startup import set_system_startup, startup_enabled
+from udm.ui.startup_notice import report_startup_change
 from udm.ui.options_dialog import OptionsDialog
 from udm.ui.scheduler_dialog import SchedulerDialog
 from udm.ui.theme import ACTION_GLYPHS, DEFAULT_THEME, TAB_GLYPHS, render_glyph
@@ -170,19 +171,24 @@ class WindowActions:
 
     def show_options(self):
         """Open application settings and apply accepted changes."""
-        dialog = OptionsDialog(self.config_manager.config, self)
+        # Startup can be switched off in the system settings, so the dialog
+        # shows what the system reports rather than the saved choice.
+        old_startup = startup_enabled(
+            self.config_manager.config.get("start_with_os", False)
+        )
+        dialog = OptionsDialog(
+            {**self.config_manager.config, "start_with_os": old_startup}, self
+        )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        old_startup = self.config_manager.config.get("start_with_os", False)
         new_config = dialog.get_updated_config()
         self.config_manager.save_config(new_config)
         new_startup = new_config.get("start_with_os", False)
         # Startup registration touches platform state, so avoid rewriting it
         # when the user changed an unrelated option.
         if new_startup != old_startup:
-            set_system_startup(new_startup)
-        if self.tray_icon:
-            self.tray_icon.setVisible(new_config.get("close_to_tray", True))
+            report_startup_change(self, new_startup, set_system_startup(new_startup))
+        self.apply_tray_preference()
         if new_config.get("clipboard_monitor", False):
             self.setup_clipboard_monitor()
         else:

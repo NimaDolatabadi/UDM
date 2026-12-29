@@ -1,7 +1,7 @@
 """English interface strings."""
 
 ENGLISH = {
-    "title": "UDM (Umbrella Download Manager) - Advanced Download Manager",
+    "title": "UDM - Umbrella Download Manager",
     "tab_dl": "Downloads",
     "tab_grabber": "Site Grabber",
     "tab_bulk": "Bulk Recursive",

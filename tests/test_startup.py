@@ -5,12 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from udm.startup import (
-    WINDOWS_VALUE_NAME,
-    _macos_plist_content,
-    _sync_macos_startup,
-    _sync_windows_startup,
-)
+from udm.startup import WINDOWS_VALUE_NAME, _sync_windows_startup
+from udm.startup_macos import launch_agent_content, sync_launch_agent
 
 
 class FakeRegistryKey:
@@ -60,25 +56,25 @@ class StartupTests(unittest.TestCase):
     def test_macos_matching_plist_is_not_rewritten(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "startup.plist"
-            path.write_bytes(_macos_plist_content("/python", "/app.py"))
+            path.write_bytes(launch_agent_content("/python", "/app.py"))
             with patch.object(Path, "write_bytes") as write:
-                _sync_macos_startup(True, "/python", "/app.py", path)
+                sync_launch_agent(True, "/python", "/app.py", path)
             write.assert_not_called()
 
     def test_macos_changed_command_is_rewritten_and_disabled_is_removed(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "startup.plist"
-            path.write_bytes(_macos_plist_content("/old-python", "/app.py"))
-            _sync_macos_startup(True, "/new-python", "/app.py", path)
+            path.write_bytes(launch_agent_content("/old-python", "/app.py"))
+            sync_launch_agent(True, "/new-python", "/app.py", path)
             self.assertEqual(
                 path.read_bytes(),
-                _macos_plist_content("/new-python", "/app.py"),
+                launch_agent_content("/new-python", "/app.py"),
             )
-            _sync_macos_startup(False, "/new-python", "/app.py", path)
+            sync_launch_agent(False, "/new-python", "/app.py", path)
             self.assertFalse(path.exists())
 
     def test_frozen_app_registers_executable_without_script(self):
-        plist = _macos_plist_content("/Applications/UDM.app/Contents/MacOS/UDM", None)
+        plist = launch_agent_content("/Applications/UDM.app/Contents/MacOS/UDM", None)
         self.assertIn(b"<string>/Applications/UDM.app/Contents/MacOS/UDM</string>", plist)
         self.assertEqual(plist.count(b"<string>"), 2)
         registry = FakeWinreg()

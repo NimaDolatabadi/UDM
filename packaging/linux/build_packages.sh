@@ -27,10 +27,18 @@ echo "Building UDM $VERSION"
 echo "Staging the install tree"
 mkdir -p "$STAGING/opt" "$STAGING/usr/bin" \
     "$STAGING/usr/share/applications" "$STAGING/usr/share/pixmaps"
+ICONS="$STAGING/usr/share/icons/hicolor"
+mkdir -p "$ICONS/scalable/apps" "$ICONS/symbolic/apps"
 cp -R "$BUILD/dist/UDM" "$STAGING/opt/udm"
 ln -s /opt/udm/UDM "$STAGING/usr/bin/udm"
 cp "$ROOT/packaging/linux/udm.desktop" "$STAGING/usr/share/applications/udm.desktop"
 cp "$ROOT/logo.png" "$STAGING/usr/share/pixmaps/udm.png"
+# Desktops recolor the symbolic icons to match the panel (udm/ui/app_icons.py).
+cp "$ROOT/assets/logo.svg" "$ICONS/scalable/apps/udm.svg"
+PYTHONPATH="$ROOT" "$PYTHON" -c \
+    "import sys; from udm.ui.tray_artwork import write_symbolic_icons as w; w(sys.argv[1], '#2f81f7')" \
+    "$ICONS/symbolic/apps"
+cp "$ICONS/symbolic/apps/udm-tray-idle-0-symbolic.svg" "$ICONS/symbolic/apps/udm-symbolic.svg"
 
 tar -C "$BUILD/dist" -czf "$DIST/UDM-$VERSION-linux-x86_64.tar.gz" UDM
 
