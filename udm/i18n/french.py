@@ -1,7 +1,7 @@
 """French interface strings."""
 
 FRENCH = {
-    "title": "UDM (Umbrella Download Manager) - Gestionnaire de téléchargement",
+    "title": "UDM - Umbrella Download Manager",
     "tab_dl": "Téléchargements",
     "tab_grabber": "Aspirateur",
     "tab_bulk": "Téléchargement en gros",

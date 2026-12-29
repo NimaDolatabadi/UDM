@@ -14,7 +14,7 @@ Each script builds on its own platform; PyInstaller does not cross-compile.
 ## Publishing a Release
 
 `.github/workflows/release.yml` builds every package on GitHub-hosted runners
-(macOS 15 arm64 and Intel, Windows Server 2022, Ubuntu 22.04) and publishes
+(macOS 26 arm64 and Intel, Windows Server 2022, Ubuntu 22.04) and publishes
 them as a GitHub release:
 
 1. Bump `VERSION` and add the `PROJECT_LOG.md` entry, then push to `main`.
@@ -30,8 +30,9 @@ them as a GitHub release:
 Running the workflow by hand (Actions > Release > Run workflow) builds the
 packages as downloadable workflow artifacts without publishing a release.
 `.github/workflows/ci.yml` runs the unit tests on Ubuntu and macOS for every
-push to `main` and every pull request. Two more workflows run only on pull
-requests that touch the files they build:
+push to `main` and every pull request, except changes that touch only Markdown,
+`docs/`, and the version files. Two more workflows run only on pull requests
+that touch the files they build:
 
 | Workflow | Runs when a PR changes | Does | Artifact |
 | -------- | ---------------------- | ---- | -------- |
@@ -60,9 +61,12 @@ dist/UDM.app/Contents/MacOS/UDM --self-check   # or build/macos/dist/... after b
   declares); the bundle targets the build machine's architecture.
 - The project dependencies plus PyInstaller:
   `pip install -r packaging/requirements-build.txt`.
-- `sips`, `iconutil`, `codesign`, and `hdiutil`, which ship with macOS.
-- The Swift compiler from the Xcode Command Line Tools
-  (`xcode-select --install`), for the Safari extension.
+- `codesign` and `hdiutil`, which ship with macOS.
+- Xcode 26 or later, for `actool` (the layered icon) and the Swift compiler
+  (the Safari extension). The Command Line Tools alone are not enough. The
+  workflows select Xcode 26.3 through `DEVELOPER_DIR` on macOS 26 runners,
+  because Xcode crashes on macOS 15 when it compiles the icon. The build fails
+  if a bundled binary needs a newer macOS than the app declares.
 
 ### Building
 
@@ -72,7 +76,9 @@ conda run -n mine packaging/macos/build_dmg.sh
 
 The script:
 
-1. renders `logo.png` into an `.icns` icon;
+1. compiles `packaging/macos/UDM.icon` with `actool` into `Assets.car`, which
+   holds the default, dark, clear, and tinted icon styles, and a fallback
+   `.icns` for systems before macOS 26;
 2. compiles the Safari extension's Swift handler and containing app into
    `build/macos/safari-bin` (see `docs/browser-integration.md`);
 3. runs PyInstaller with `packaging/udm.spec`, bundling the `udm`
@@ -112,7 +118,7 @@ Requires Python with `packaging/requirements-build.txt`, `fpm`, `rpmbuild`
 (the `rpm` package on Debian and Ubuntu), and `bsdtar` (`libarchive-tools`).
 Run `packaging/linux/build_packages.sh`. Every package installs the
 PyInstaller folder to `/opt/udm`, a `udm` command in `/usr/bin`, a desktop
-entry, and an icon, and depends on the system libraries Qt's xcb plugin needs
+entry, the icon, and the symbolic tray icons, and depends on the system libraries Qt's xcb plugin needs
 (`xcb-util-cursor`, `libxkbcommon-x11`, EGL, fontconfig, D-Bus). Build on the
 oldest supported glibc (Ubuntu 22.04 in CI) so the packages run on newer
 distributions.

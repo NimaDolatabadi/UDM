@@ -2,8 +2,6 @@
 
 import logging
 
-from PyQt6.QtWidgets import QSystemTrayIcon
-
 from udm import __version__, paths
 from udm.bridge import connection_status
 from udm.bridge.browsers import SAFARI
@@ -81,16 +79,10 @@ class BridgeController:
 
     def reveal_window(self):
         """Show, raise, and focus the main window."""
-        self.show()
-        self.raise_()
-        self.activateWindow()
+        self.show_from_tray()
 
     def _announce_capture(self, request, paused):
-        if self.tray_icon is not None and self.tray_icon.isVisible():
-            detail = "Paused - press Resume to start" if paused else "Downloading"
-            self.tray_icon.showMessage(
-                "Added to UDM download list",
-                f"{request.display_name()}\n{detail}",
-                QSystemTrayIcon.MessageIcon.Information,
-                3000,
-            )
+        detail = "Paused - press Resume to start" if paused else "Downloading"
+        self.notifier.show(
+            "Added to UDM download list", f"{request.display_name()}\n{detail}"
+        )

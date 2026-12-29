@@ -18,6 +18,8 @@ from udm import paths
 # Modules that must be found, so an importer that lists nothing cannot pass.
 _REQUIRED_MODULES = ("udm.app", "udm.ui.main_window", "udm.bridge.native_host")
 
+RESOURCES = ("VERSION", "logo.png", "extension/manifest.base.json")
+
 
 def module_names():
     """Return the names of every module in the ``udm`` package."""
@@ -48,7 +50,7 @@ def check_resources():
     from udm.bridge.browsers import CHROMIUM, FIREFOX, SAFARI
 
     problems = []
-    for relative in ("VERSION", "logo.png", "extension/manifest.base.json"):
+    for relative in RESOURCES:
         if not paths.resource_path(*relative.split("/")).is_file():
             problems.append(f"missing resource: {relative}")
     with tempfile.TemporaryDirectory() as temp:

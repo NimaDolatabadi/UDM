@@ -3,12 +3,13 @@
 import os
 from urllib.parse import urlparse
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QBrush, QColor
-from PyQt6.QtWidgets import QInputDialog, QTableWidgetItem
+from PyQt6.QtWidgets import QApplication, QInputDialog, QTableWidgetItem
 
 from udm.capture import STREAM_KIND
 from udm.constants import SCHEDULE_COLORS
+from udm.torrent.engine import is_magnet
 from udm.ui.download_prompt import DownloadPromptDialog
 from udm.ui.download_roles import PATH_ROLE, SCHEDULE_ROLE, URL_ROLE
 
@@ -23,6 +24,14 @@ def suggested_filename(url, request=None):
         or os.path.basename(urlparse(url.strip()).path)
         or "downloaded_file"
     )
+
+
+def is_link(text):
+    """Return whether ``text`` is one web address or magnet link."""
+    if not text or any(char.isspace() for char in text):
+        return False
+    url = QUrl(text)
+    return is_magnet(text) or (url.scheme() in ("http", "https") and bool(url.host()))
 
 
 def fixed_folder_router(folder):
@@ -40,8 +49,16 @@ class AddDownloadController:
 
     def prompt_add_url(self):
         """Prompt for a URL and offer it as a new download."""
-        url, accepted = QInputDialog.getText(self, "Add URL", "Enter URL:")
-        if accepted and url.strip():
+        copied = QApplication.clipboard().text().strip()
+        url, accepted = QInputDialog.getText(
+            self, "Add URL", "Enter URL:", text=copied if is_link(copied) else ""
+        )
+        url = url.strip()
+        if not accepted or not url:
+            return
+        if is_magnet(url):
+            self.add_torrent_source(url)
+        else:
             self.offer_download(url)
 
     def prompts_for_downloads(self):

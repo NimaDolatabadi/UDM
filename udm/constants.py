@@ -23,9 +23,13 @@ DEFAULT_CONFIG = {
     "download_dir": "",
     "start_with_os": False,
     "start_minimized": False,
+    "show_tray_icon": True,
+    "animate_tray_icon": True,
+    # Only takes effect while the tray icon is shown.
     "close_to_tray": True,
     "clipboard_monitor": False,
-    "sound_on_complete": False,
+    # Shows a notification; the name is kept for existing settings files.
+    "sound_on_complete": True,
     "schedules": [
         {
             "name": "Default Schedule",

@@ -3,6 +3,42 @@
 This file records project changes in reverse chronological order. Every entry
 corresponds to the canonical version in `VERSION` at the time of the change.
 
+## 2026-12-29 - 0.13.0 - Minor
+
+- The tray menu is the same on macOS, Linux and Windows and is drawn by the
+  system; on macOS it is now a native menu. It shows the total speed, a progress
+  ring for up to three transfers, Pause All or Resume All, Add URL, the downloads
+  folder, and the last five finished files. Every item has an icon.
+- Add URL suggests a copied link and accepts magnet links.
+- Resume no longer lets a waiting download take the slot of a running one, and
+  Pause All keeps queued downloads from starting in place of paused ones.
+- CI skips changes that touch only documentation and the version files.
+- Rewrote the README around what UDM does, with the logo, screenshots in
+  `docs/images/`, and corrected install and browser extension steps.
+- Table grid lines use the theme border color; they were black in Light.
+- Finished downloads now notify through each system's own service, on by default
+  for new installs, and no longer depend on the tray icon. Clicking one shows the
+  file in its folder. macOS asks for permission once. Torrents follow the same
+  option. New macOS dependency: `pyobjc-framework-UserNotifications`.
+- New logo: a solid, single-color umbrella whose shaft is a download arrow, for
+  the app, the installers, and the browser extension. `assets/logo.svg` is the
+  source and `packaging/render_icons.py` renders the raster copies.
+- The macOS app icon is now a layered `UDM.icon` that follows the default,
+  dark, clear, and tinted icon styles. The bundled app no longer sets its Dock
+  icon at run time, which overrode them. Building the DMG now needs Xcode 26.
+- The window title is now "UDM - Umbrella Download Manager" in every language,
+  and on macOS the logo is shown beside the window buttons.
+- The tray icon follows the system: a template image in the macOS menu bar and
+  symbolic icons on Linux. It shows idle, downloading, uploading, and paused,
+  with optional animation.
+- Added "Show the UDM icon" and "Animate the icon" to Options > General. The
+  tray icon was previously tied to closing to the tray; that choice is carried
+  over. The window is never hidden without a tray icon to restore it.
+- Opening at login uses a real login item on macOS (`SMAppService`), replacing
+  the LaunchAgent, and works on Linux for the first time through an XDG
+  autostart entry. Neither re-adds an entry the user removed in the system
+  settings. New macOS dependency: `pyobjc-framework-ServiceManagement`.
+
 ## 2026-11-01 - 0.12.2 - Patch
 
 - Fixed an intermittent macOS CI crash ("TypeError: () missing 1 required

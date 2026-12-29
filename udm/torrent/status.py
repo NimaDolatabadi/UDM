@@ -37,6 +37,7 @@ class TorrentSnapshot:
     seeds: int
     finished: bool
     eta: int | None = None
+    save_path: str = ""
 
 
 def status_label(state, paused=False, error="", finished=False):
@@ -81,4 +82,5 @@ def snapshot_from_status(torrent_id, status, paused):
         seeds=int(status.num_seeds or 0),
         finished=finished,
         eta=None if finished or paused else estimate_eta(total, done, rate),
+        save_path=str(getattr(status, "save_path", "") or ""),
     )

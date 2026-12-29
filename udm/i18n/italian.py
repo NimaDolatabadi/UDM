@@ -1,7 +1,7 @@
 """Italian interface strings."""
 
 ITALIAN = {
-    "title": "UDM (Umbrella Download Manager) - Gestore Download Avanzato",
+    "title": "UDM - Umbrella Download Manager",
     "tab_dl": "Download",
     "tab_grabber": "Cattura Sito",
     "tab_bulk": "Download Ricorsivo",

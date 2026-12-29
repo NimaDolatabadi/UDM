@@ -1,7 +1,7 @@
 """Persian interface strings."""
 
 PERSIAN = {
-    "title": "UDM (Umbrella Download Manager) - مدیریت دانلود پیشرفته",
+    "title": "UDM - Umbrella Download Manager",
     "tab_dl": "دانلودها",
     "tab_grabber": "استخراج سایت",
     "tab_bulk": "دانلود انبوه بازگشتی",

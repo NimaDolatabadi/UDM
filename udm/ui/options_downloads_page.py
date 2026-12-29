@@ -76,7 +76,7 @@ class DownloadsPage(QWidget):
         )
         self.sound_on_complete = self._check(
             "Show a notification when a download finishes",
-            config.get("sound_on_complete", False),
+            config.get("sound_on_complete", True),
         )
         for widget in (
             self.confirm,

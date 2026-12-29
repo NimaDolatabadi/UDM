@@ -25,6 +25,9 @@ def create_application(argv=None, config_manager=None, sync_startup=True):
     elif sys.platform == "darwin":
         application.setStyle("macOS")
     application.setQuitOnLastWindowClosed(True)
+    # Wayland compositors match the window to udm.desktop, and so to its icon,
+    # by this name.
+    application.setDesktopFileName("udm")
     window = MainWindow(
         config_manager=config_manager,
         sync_startup=sync_startup,

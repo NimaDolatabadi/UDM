@@ -1,10 +1,11 @@
 """Torrents tab controller: add magnets and files, show progress, persist."""
 
 import logging
+import os
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QFileDialog, QMessageBox, QSystemTrayIcon, QTableWidgetItem
+from PyQt6.QtWidgets import QFileDialog, QMessageBox, QTableWidgetItem
 
 from udm import paths
 from udm.torrent.engine import RESUME_SUFFIX, TorrentEngine, TorrentError, is_magnet
@@ -101,18 +102,13 @@ class TorrentController:
             self.torrent_engine.remove(torrent_id)
         self.torrent_finished.discard(torrent_id)
 
-    def pause_all_torrents(self):
-        """Pause every torrent in the session."""
-        if self.torrent_engine is not None:
-            for torrent_id in self.torrent_engine.ids():
-                self.torrent_engine.pause(torrent_id)
-
     def refresh_torrents(self):
         """Copy the latest engine snapshots into the Torrents table."""
         if self.torrent_engine is None:
             return
         table = self.torrents_tab.table
-        for snapshot in self.torrent_engine.snapshots():
+        self.torrent_snapshots = list(self.torrent_engine.snapshots())
+        for snapshot in self.torrent_snapshots:
             row = self._torrent_row(snapshot.torrent_id)
             status = snapshot.status
             if status in _ACTIVE_STATES:
@@ -145,13 +141,11 @@ class TorrentController:
             return
         self.torrent_finished.add(snapshot.torrent_id)
         # Torrents restored already complete are not announced again.
-        if snapshot.torrent_id in self.torrent_seen and self.tray_icon:
-            self.tray_icon.showMessage(
-                "UDM Torrent Complete",
-                f"Successfully finished: {snapshot.name}",
-                QSystemTrayIcon.MessageIcon.Information,
-                3000,
-            )
+        if snapshot.torrent_id not in self.torrent_seen:
+            return
+        self.note_finished_download(
+            snapshot.name, os.path.join(snapshot.save_path, snapshot.name)
+        )
 
     def _torrent_row(self, torrent_id):
         table = self.torrents_tab.table

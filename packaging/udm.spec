@@ -1,7 +1,8 @@
 # PyInstaller build specification for UDM on macOS, Windows, and Linux.
 # Run through the platform script in packaging/<platform>/, which supplies
 # UDM_ICON (.icns on macOS, .ico on Windows; unset on Linux) and, on macOS,
-# UDM_SAFARI_BIN (the compiled Safari extension binaries).
+# UDM_SAFARI_BIN (the compiled Safari extension binaries) and UDM_ICON_CATALOG
+# (Assets.car, which holds the icon styles macOS 26 and later switch between).
 import os
 from pathlib import Path
 import sys
@@ -16,6 +17,13 @@ ICON = os.environ.get("UDM_ICON") or None
 # scripts shipped in yt-dlp-ejs; udm.workers.ytdlp_options finds deno/deno.
 DENO = deno.find_deno_bin()
 SAFARI_BIN = os.environ.get("UDM_SAFARI_BIN")
+ICON_CATALOG = os.environ.get("UDM_ICON_CATALOG")
+# Several macOS modules in udm import these lazily.
+MAC_IMPORTS = (
+    ["ServiceManagement", "UserNotifications", "AppKit", "objc"]
+    if sys.platform == "darwin"
+    else []
+)
 
 analysis = Analysis(
     [str(ROOT / "MACDM.py")],
@@ -25,13 +33,15 @@ analysis = Analysis(
         (str(ROOT / "extension"), "extension"),
         (str(ROOT / "logo.png"), "."),
         (str(ROOT / "VERSION"), "."),
-    ] + ([(SAFARI_BIN, "safari-bin")] if SAFARI_BIN else []),
+    ] + ([(SAFARI_BIN, "safari-bin")] if SAFARI_BIN else [])
+    + ([(ICON_CATALOG, ".")] if ICON_CATALOG else []),
     # The extractor modules are imported lazily by yt-dlp; its bundled
     # PyInstaller hook collects them, and imageio-ffmpeg's hook adds FFmpeg.
     # collect_submodules guards against imports static analysis cannot see,
     # such as the lazy exports in udm.workers.
     hiddenimports=collect_submodules("udm")
-    + ["PyQt6.QtNetwork", "PyQt6.QtSvg", "truststore", "yt_dlp_ejs", "libtorrent"],
+    + ["PyQt6.QtNetwork", "PyQt6.QtSvg", "truststore", "yt_dlp_ejs", "libtorrent"]
+    + MAC_IMPORTS,
     excludes=["tkinter"],
     noarchive=False,
 )
@@ -63,6 +73,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleName": "UDM",
             "CFBundleDisplayName": "UDM",
+            # Names the icon in Assets.car; older systems use the .icns file.
+            "CFBundleIconName": "UDM",
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
             # The libtorrent wheel is built for macOS 15 and later.

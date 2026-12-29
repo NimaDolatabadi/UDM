@@ -18,7 +18,8 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Xcode crashes on macOS 15 when it compiles the layered icon.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,6 +29,8 @@ jobs:
       - name: Install build dependencies
         run: pip install -r packaging/requirements-build.txt
       - name: Build macOS disk image
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
         run: packaging/macos/build_dmg.sh
       - name: Run the bundled self-check
         run: build/macos/dist/UDM.app/Contents/MacOS/UDM --self-check

@@ -1,71 +1,59 @@
-"""Idempotent operating-system startup registration."""
+"""Opening UDM when the user logs in: one interface over each platform.
+
+macOS and Linux let the user change startup outside UDM, so there the system's
+own record is the truth and the saved preference never overrides it.
+"""
 
 import logging
-from pathlib import Path
-import plistlib
-import sys
 
-from udm.paths import app_command
+from udm import startup_linux, startup_macos
+from udm.paths import DARWIN, LINUX, app_command, platform_key
+from udm.startup_state import StartupState
 
-STARTUP_LABEL = "com.udm.manager"
 WINDOWS_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 WINDOWS_VALUE_NAME = "UDMManager"
 
 
-def sync_system_startup(enable, executable=None, script_path=None):
-    """Reconcile the current user's startup entry with the desired command.
-
-    A bundled app is its own executable, so it registers no script argument.
-    """
-    if executable is None:
-        command = app_command()
-        executable = command[0]
-        script_path = command[1] if len(command) > 1 else None
-
-    if sys.platform == "darwin":
-        _sync_macos_startup(enable, executable, script_path)
-    elif sys.platform.startswith("win"):
-        _sync_windows_startup(enable, executable, script_path)
+def sync_system_startup(enable):
+    """Repair the startup entry at launch without undoing a user's change."""
+    platform = platform_key()
+    if platform == DARWIN and startup_macos.uses_login_item():
+        startup_macos.migrate_launch_agent()
+    elif platform == LINUX:
+        startup_linux.refresh_command(app_command())
+    else:
+        set_system_startup(enable)
 
 
-def set_system_startup(enable, executable=None, script_path=None):
-    """Apply a startup preference immediately when an option changes."""
-    sync_system_startup(enable, executable, script_path)
-
-
-def _macos_plist_content(executable, script_path):
-    return plistlib.dumps(
-        {
-            "Label": STARTUP_LABEL,
-            "ProgramArguments": [executable, *([script_path] if script_path else [])],
-            "RunAtLoad": True,
-        },
-        fmt=plistlib.FMT_XML,
-        sort_keys=False,
-    )
-
-
-def _sync_macos_startup(
-    enable,
-    executable,
-    script_path,
-    plist_path=None,
-):
-    plist_path = plist_path or (
-        Path.home() / "Library/LaunchAgents/com.udm.manager.plist"
-    )
-    try:
+def set_system_startup(enable):
+    """Apply a startup choice the user just made and return the new state."""
+    platform = platform_key()
+    command = app_command()
+    if platform == LINUX:
+        return startup_linux.set_autostart(enable, command)
+    if platform == DARWIN and startup_macos.uses_login_item():
         if not enable:
-            if plist_path.exists():
-                plist_path.unlink()
-            return
-        desired = _macos_plist_content(executable, script_path)
-        if plist_path.exists() and plist_path.read_bytes() == desired:
-            return
-        plist_path.parent.mkdir(parents=True, exist_ok=True)
-        plist_path.write_bytes(desired)
-    except OSError as error:
-        logging.error("Failed to reconcile startup plist: %s", error)
+            startup_macos.remove_launch_agent()
+        return startup_macos.set_login_item(enable)
+    executable, script_path = command[0], command[1] if len(command) > 1 else None
+    if platform == DARWIN:
+        startup_macos.sync_launch_agent(enable, executable, script_path)
+    else:
+        _sync_windows_startup(enable, executable, script_path)
+    return StartupState.ENABLED if enable else StartupState.DISABLED
+
+
+def startup_enabled(saved):
+    """Return whether UDM opens at login, or ``saved`` where it is unknown.
+
+    An entry waiting for approval counts as enabled: the user asked for it.
+    """
+    platform = platform_key()
+    if platform == LINUX:
+        return startup_linux.state() != StartupState.DISABLED
+    if platform == DARWIN:
+        return startup_macos.state() != StartupState.DISABLED
+    return saved
 
 
 def _sync_windows_startup(
